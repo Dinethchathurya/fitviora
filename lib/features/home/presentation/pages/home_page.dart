@@ -241,7 +241,7 @@ class _HomePageState extends State<HomePage> {
                     NutrientRow(
                       label: 'Protein',
                       value:
-                          '${_viewModel.proteinConsumed}g / ${_viewModel.proteinGoal}g',
+                          '${_viewModel.proteinConsumed}g',
                       progress:
                           _viewModel.proteinConsumed / _viewModel.proteinGoal,
                       progressColor: AppColors.blue500,
@@ -250,7 +250,7 @@ class _HomePageState extends State<HomePage> {
                     NutrientRow(
                       label: 'Carbs',
                       value:
-                          '${_viewModel.carbsConsumed}g / ${_viewModel.carbsGoal}g',
+                          '${_viewModel.carbsConsumed}g',
                       progress: _viewModel.carbsConsumed / _viewModel.carbsGoal,
                       progressColor: AppColors.orange500,
                     ),
@@ -258,7 +258,7 @@ class _HomePageState extends State<HomePage> {
                     NutrientRow(
                       label: 'Fats',
                       value:
-                          '${_viewModel.fatConsumed}g / ${_viewModel.fatGoal}g',
+                          '${_viewModel.fatConsumed}g',
                       progress: _viewModel.fatConsumed / _viewModel.fatGoal,
                       progressColor: AppColors.pink500,
                     ),

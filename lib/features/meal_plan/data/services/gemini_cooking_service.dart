@@ -9,8 +9,8 @@ class GeminiCookingService {
 
   final String apiKey;
 
-  static const String _flashLiteModel = 'gemini-2.5-flash-lite';
-  static const String _flashModel = 'gemini-2.5-flash';
+  static const String _flashLiteModel = 'gemini-3.5-flash-lite';
+  static const String _flashModel = 'gemini-3.5-flash';
 
   Future<String> generateCookingGuide({
     required AiMealRecommendation meal,
