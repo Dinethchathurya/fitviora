@@ -312,6 +312,7 @@ class HomePageViewModel extends ChangeNotifier {
 
     dailyCalorieGoal = _calculateDailyCalorieGoal(
       weightKg: weightKg,
+      maintenanceStartWeightKg: _toDouble(data['maintaincestartweigh']),
       heightCm: heightCm,
       age: age,
       gender: gender,
@@ -393,6 +394,7 @@ class HomePageViewModel extends ChangeNotifier {
 
   int _calculateDailyCalorieGoal({
     required double weightKg,
+    required double maintenanceStartWeightKg,
     required double heightCm,
     required int age,
     required String gender,
@@ -453,6 +455,17 @@ class HomePageViewModel extends ChangeNotifier {
       adjustment = bmi >= 30 ? -600 : -500;
     } else if (normalizedGoal.contains('gain')) {
       adjustment = 500;
+    } else if ((normalizedGoal == 'maintenance' ||
+            normalizedGoal == 'maintain' ||
+            normalizedGoal == 'maintenance plan') &&
+        maintenanceStartWeightKg.isFinite &&
+        maintenanceStartWeightKg > 0) {
+      const caloriesPerKg = 100;
+      const maxAdjustment = 500;
+      final weightGapKg = maintenanceStartWeightKg - weightKg;
+      adjustment = (weightGapKg * caloriesPerKg)
+          .clamp(-maxAdjustment, maxAdjustment)
+          .round();
     }
 
     return (maintenanceCalories + adjustment).clamp(1200, 3500).round();
