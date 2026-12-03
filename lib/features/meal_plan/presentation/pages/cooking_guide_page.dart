@@ -28,6 +28,7 @@ class _CookingGuidePageState extends State<CookingGuidePage> {
 
     _guideFuture = GeminiCookingService(
       apiKey: dotenv.env['GEMINI_API_KEY'] ?? '',
+      groqApiKey: dotenv.env['GROQ_API_KEY'] ?? '',
     ).generateCookingGuide(
       meal: widget.meal,
       mealType: widget.mealType,
