@@ -26,6 +26,8 @@ class HomePageViewModel extends ChangeNotifier {
   FirebaseFirestore get firestore => _firestore ?? FirebaseFirestore.instance;
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _mealSubscription;
+  StreamSubscription<void>? _profileSubscription;
+  bool _isDisposed = false;
 
   bool isLoading = false;
   String? error;
@@ -209,13 +211,31 @@ class HomePageViewModel extends ChangeNotifier {
 
       _loadSeasonalFoods();
 
-      await _loadUserProfile(user.uid);
+      await _profileSubscription?.cancel();
+      final profileReference = firestore.collection('users').doc(user.uid);
+      final snapshot = await profileReference.get();
+      if (_isDisposed) return;
+      await _applyUserProfile(snapshot);
+      if (_isDisposed) return;
+      _profileSubscription = profileReference
+          .snapshots()
+          .asyncMap(_applyUserProfile)
+          .listen(
+            (_) {
+              error = null;
+              notifyListeners();
+            },
+            onError: (Object exception) {
+              error = exception.toString();
+              notifyListeners();
+            },
+          );
       _listenTodaySelectedMeals(user.uid);
     } catch (e) {
       error = e.toString();
     } finally {
       isLoading = false;
-      notifyListeners();
+      if (!_isDisposed) notifyListeners();
     }
   }
 
@@ -225,14 +245,13 @@ class HomePageViewModel extends ChangeNotifier {
     );
   }
 
-  Future<void> _loadUserProfile(String userId) async {
-    final snapshot = await firestore.collection('users').doc(userId).get();
-
-    if (!snapshot.exists || snapshot.data() == null) {
+  Future<void> _applyUserProfile(
+    DocumentSnapshot<Map<String, dynamic>> snapshot,
+  ) async {
+    final data = snapshot.data();
+    if (data == null) {
       return;
     }
-
-    final data = snapshot.data()!;
 
     fullName = _stringValue(data['fullName'], fallback: 'FitViora User');
 
@@ -300,12 +319,15 @@ class HomePageViewModel extends ChangeNotifier {
       goal: goal,
     );
 
-    await firestore.collection('users').doc(userId).update({
+    final targets = {
       'dailyCalorieGoal': dailyCalorieGoal,
       'breakfastTargetCalories': breakfastTargetCalories,
       'lunchTargetCalories': lunchTargetCalories,
       'dinnerTargetCalories': dinnerTargetCalories,
-    });
+    };
+    if (targets.entries.any((target) => data[target.key] != target.value)) {
+      await snapshot.reference.update(targets);
+    }
   }
 
   void _listenTodaySelectedMeals(String userId) {
@@ -377,7 +399,11 @@ class HomePageViewModel extends ChangeNotifier {
     required String activityLevel,
     required String goal,
   }) {
-    if (weightKg <= 0 || heightCm <= 0 || age <= 0) {
+    if (!weightKg.isFinite ||
+        !heightCm.isFinite ||
+        weightKg <= 0 ||
+        heightCm <= 0 ||
+        age <= 0) {
       return 2000;
     }
 
@@ -418,79 +444,18 @@ class HomePageViewModel extends ChangeNotifier {
       }
     }
 
-    double _calculateBmi({required double weightKg, required double heightCm}) {
-      if (weightKg <= 0 || heightCm <= 0) {
-        return 0;
-      }
-
-      final heightMetres = heightCm / 100;
-
-      return weightKg / (heightMetres * heightMetres);
-    }
-
-    int _calculateAge(DateTime? dateOfBirth) {
-      if (dateOfBirth == null) {
-        return 25;
-      }
-
-      final today = DateTime.now();
-
-      var age = today.year - dateOfBirth.year;
-
-      final birthdayHasNotOccurred =
-          today.month < dateOfBirth.month ||
-          (today.month == dateOfBirth.month && today.day < dateOfBirth.day);
-
-      if (birthdayHasNotOccurred) {
-        age--;
-      }
-
-      return age > 0 ? age : 25;
-    }
-
-    DateTime? _toDateTime(dynamic value) {
-      if (value == null) return null;
-
-      if (value is Timestamp) {
-        return value.toDate();
-      }
-
-      if (value is DateTime) {
-        return value;
-      }
-
-      return DateTime.tryParse(value.toString());
-    }
-
-    final activityFactor = _getActivityFactor(activityLevel);
-
-    // Maintenance calories
-    final tdee = bmr * activityFactor;
-
-    final bmi = _calculateBmi(weightKg: weightKg, heightCm: heightCm);
-
+    final maintenanceCalories = bmr * _getActivityFactor(activityLevel);
     final normalizedGoal = goal.trim().toLowerCase();
-
-    double finalCalories = tdee;
-
+    var adjustment = 0;
     if (normalizedGoal.contains('loss')) {
-      /*
-     * Weight-loss plans reduce TDEE.
-     * A stronger reduction is used for obesity.
-     */
-      if (bmi >= 30) {
-        finalCalories -= 600;
-      } else {
-        finalCalories -= 500;
-      }
+      final heightMetres = heightCm / 100;
+      final bmi = weightKg / (heightMetres * heightMetres);
+      adjustment = bmi >= 30 ? -600 : -500;
     } else if (normalizedGoal.contains('gain')) {
-      finalCalories += 400;
-    } else {
-      // Maintenance plan
-      finalCalories = tdee;
+      adjustment = 500;
     }
 
-    return finalCalories.round().clamp(1200, 3500);
+    return (maintenanceCalories + adjustment).clamp(1200, 3500).round();
   }
 
   int _percentage(int mealCalories) {
@@ -523,6 +488,8 @@ class HomePageViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
+    _profileSubscription?.cancel();
     _mealSubscription?.cancel();
     super.dispose();
   }
