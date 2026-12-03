@@ -98,7 +98,7 @@ class DailyReport {
   // ---------------------------------------------------------------------------
 
   String get calorieText =>
-      '$calorieConsumed / $calorieGoal kcal';
+      '$calorieConsumed  kcal';
 
   String get proteinText =>
       '${proteinConsumed.round()}g / ${proteinGoal.round()}g';

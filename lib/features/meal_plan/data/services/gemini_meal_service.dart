@@ -84,6 +84,7 @@ class GeminiMealService {
       prompt: prompt,
       maxOutputTokens: 9000,
       responseSchema: _responseSchema,
+      jsonOutput: true,
       parse: _parseMeals,
     );
   }

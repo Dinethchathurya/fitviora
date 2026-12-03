@@ -43,6 +43,7 @@ class MealPlanLlmClient {
     required String prompt,
     required int maxOutputTokens,
     Map<String, Object>? responseSchema,
+    bool jsonOutput = false,
     required T Function(String) parse,
   }) async {
     final geminiKey = geminiApiKey.trim();
@@ -118,6 +119,29 @@ class MealPlanLlmClient {
     }
 
     throw Exception('Could not generate a response. Please try again.');
+    final failures = <String>[];
+    for (final model in attempts) {
+      try {
+        final output = await _request(
+          model: model,
+          apiKey: model.isGroq ? groqKey : geminiKey,
+          prompt: prompt,
+          maxOutputTokens: maxOutputTokens,
+          jsonOutput: jsonOutput,
+        );
+        return parse(output);
+      } on TimeoutException {
+        failures.add('${model.id} timed out');
+      } on http.ClientException {
+        failures.add('${model.id} had a network error');
+      } on FormatException {
+        failures.add('${model.id} returned invalid output');
+      } on Exception catch (error) {
+        failures.add('${model.id}: $error');
+      }
+    }
+
+    throw Exception('All configured models failed. ${failures.join('; ')}.');
   }
 
   Future<String> _request({
@@ -127,6 +151,7 @@ class MealPlanLlmClient {
     required int maxOutputTokens,
     required Map<String, Object>? responseSchema,
     required Duration timeout,
+    required bool jsonOutput,
   }) async {
     final uri = model.isGroq
         ? Uri.https('api.groq.com', '/openai/v1/chat/completions')
